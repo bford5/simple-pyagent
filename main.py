@@ -63,7 +63,7 @@ def main():
             sys.exit(1)
 
         try:
-            final_response = generate_content(client, messages, verbose, model, system_prompt)
+            final_response = generate_content(client, messages, verbose, model, system_prompt, input_prompt)
             if final_response:
                 print("Final response:")
                 print(final_response)
@@ -79,7 +79,7 @@ def main():
             schema_write_file,
         ]
     )
-def generate_content(client, messages, verbose, model, system_prompt):
+def generate_content(client, messages, verbose, model, system_prompt, input_prompt):
     response = client.models.generate_content(model=model, contents=messages, config=types.GenerateContentConfig(tools=[available_functions],system_instruction=system_prompt))
 
     if response.candidates:
