@@ -8,6 +8,7 @@ from functions.get_file_content import schema_get_file_content
 from functions.run_python import schema_run_python_file
 from functions.write_file import schema_write_file
 from functions.call_function import call_function, available_functions
+from config import MAX_ITERS
 
 
 
@@ -26,6 +27,9 @@ def main():
         When a user asks a question or makes a request, make a function call plan. You can perform the following operations:
 
         - List files and directories
+        - Read file contents
+        - Execute Python files with optional arguments
+        - Write or overwrite files
 
         All paths you provide should be relative to the working directory. You do not need to specify the working directory in your function calls as it is automatically injected for security reasons.
     """
@@ -51,6 +55,22 @@ def main():
         types.Content(role="user", parts=[types.Part(text=input_prompt)]),
     ]
 
+    iters = 0
+    while True:
+        iters += 1
+        if iters > MAX_ITERS:
+            print(f"Maximum iterations ({MAX_ITERS}) reached.")
+            sys.exit(1)
+
+        try:
+            final_response = generate_content(client, messages, verbose, model, system_prompt)
+            if final_response:
+                print("Final response:")
+                print(final_response)
+                break
+        except Exception as e:
+            print(f"Error in generate_content: {e}")
+
     available_functions = types.Tool(
         function_declarations=[
             schema_get_files_info,
@@ -59,8 +79,13 @@ def main():
             schema_write_file,
         ]
     )
-
+def generate_content(client, messages, verbose, model, system_prompt):
     response = client.models.generate_content(model=model, contents=messages, config=types.GenerateContentConfig(tools=[available_functions],system_instruction=system_prompt))
+
+    if response.candidates:
+        for candidate in response.candidates:
+            function_call_content = candidate.content
+            messages.append(function_call_content)
 
     if not response.function_calls:
         return response.text
@@ -79,6 +104,8 @@ def main():
 
     if not function_responses:
         raise Exception("no function responses generated, exiting.")
+
+    messages.append(types.Content(role="user", parts=function_responses))
 
 
     if verbose:
